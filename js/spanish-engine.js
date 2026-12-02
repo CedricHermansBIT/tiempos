@@ -1,4 +1,4 @@
-/* ---------- conjugation engine ---------- */
+/* ---------- Spanish conjugation engine ---------- */
 const PERSONS = ['yo','tú','él / ella / usted','nosotros','vosotros','ellos / ellas / ustedes'];
 const PSHORT = ['yo','tú','él/ella/ud.','nosotros','vosotros','ellos/ellas/uds.'];
 const PQ = [['yo'],['tú'],['él','ella','usted'],['nosotros','nosotras'],['vosotros','vosotras'],['ellos','ellas','ustedes']];
