@@ -628,6 +628,7 @@ function record(correct,soft){
 }
 function speakAnswer(){
   if(!S.speakAnswers || !canSpeak()) return;
+  if(Q.mode==='listen') return;   // you just heard it; repeating it after answering is confusing
   const q=Q, text=q.mode==='qn'?q.qn.show:(q.ctx?filledSentence(q):q.form);
   setTimeout(()=>{ if(Q===q) speak(text); },450);
 }
