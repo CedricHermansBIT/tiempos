@@ -267,6 +267,36 @@ if(!COURSES[S.course]) S.course='es';
 let Q=null, answered=false, ST=null, TS=null, ctxRecent=[];
 const session={n:0,ok:0,streak:0,best:0};
 
+/* ---------- background words: endings and irregular forms of the current course, in their tense colours ---------- */
+const BG_WORDS={
+  es:[['-aba','imperf'],['-ía','imperf'],['-é','indef'],['-ó','indef'],['fui','indef'],['tuve','indef'],['hablo','pres'],['soy','pres'],
+      ['he ido','perf'],['-ado','perf'],['había','plus'],['voy a','irA'],['-ré','fut'],['-ría','cond'],['haya','subj'],['-emos','subj'],
+      ['fuera','impsubj'],['-ara','impsubj'],['¡ven!','imper'],['¡no digas!','imperNeg'],['me levanto','pres'],['-ieron','indef'],
+      ['estaba','imperf'],['dijo','indef'],['hice','indef'],['diría','cond'],['tendré','fut'],['sea','subj'],['-ando','pres'],['puse','indef']],
+  en:[['-s','ps'],['works','ps'],['-ing','pc'],['is working','pc'],['-ed','past'],['went','past'],['saw','past'],['was','pastc'],
+      ['were','pastc'],['used to','usedto'],['have','pp'],['been','pp'],['gone','pp'],['has been','ppc'],['had','pastp'],['will','will'],
+      ["'ll",'will'],['going to','goingto'],['would','would'],["I'd",'would'],['did','past'],["doesn't",'ps'],['taught','past'],
+      ['-ied','past'],['bought','past'],['written','pp'],['thought','past'],['am','ps'],['spoke','past'],['done','pp']],
+};
+let bgCols=0;
+function paintBg(force){
+  const el=$('#bgWords'); if(!el) return;
+  const narrow=innerWidth<640, cols=narrow?3:6, rows=narrow?8:5;
+  if(!force && cols===bgCols) return;
+  bgCols=cols;
+  const words=[...BG_WORDS[C.id]].sort(()=>Math.random()-.5);
+  const r=(a,b)=>a+Math.random()*(b-a);
+  let html='';
+  for(let i=0;i<cols*rows && i<words.length;i++){
+    const [w,t]=words[i], c=i%cols, row=Math.floor(i/cols);
+    const x=(c+r(.2,.8))/cols*100, y=(row+r(.2,.8))/rows*100;      // one word per grid cell, jittered: spread out, never clumped
+    const size=narrow?r(1.3,2.6):r(1.8,4.6);
+    html+=`<span style="${tc(t)};left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;font-size:${size.toFixed(2)}rem;--r:${r(-14,14).toFixed(1)}deg;--d:${r(9,17).toFixed(1)}s;--dl:${(-r(0,17)).toFixed(1)}s">${esc(w)}</span>`;
+  }
+  el.innerHTML=html;
+}
+let bgTimer; addEventListener('resize',()=>{ clearTimeout(bgTimer); bgTimer=setTimeout(()=>paintBg(false),200); });
+
 function applyCourse(){
   C=COURSES[S.course]; U=STR[C.ui]; D=dataFor(S.course);
   document.documentElement.lang=C.htmlLang;
@@ -275,6 +305,7 @@ function applyCourse(){
   document.querySelectorAll('.tabs a').forEach(a=>a.textContent=U.nav[a.dataset.tab]);
   document.querySelectorAll('[data-course]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.course===S.course));
   try{ history.replaceState(null,'',`?learn=${C.param}${location.hash}`); }catch(e){}
+  paintBg(true);
 }
 function switchCourse(id){
   if(id===S.course) return;

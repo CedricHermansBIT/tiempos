@@ -202,9 +202,9 @@ function esTimeline(){
     <text x="640" y="184" text-anchor="middle" class="fm">hablaré · will</text>
   </g>
   <g data-go="cond" style="${tc('cond')}">
-    <circle cx="590" cy="52" r="8" style="fill:none;stroke:var(--tc)" stroke-width="2.5" stroke-dasharray="3 3"/>
-    <text x="606" y="48" class="nm" style="fill:var(--tc)">condicional</text>
-    <text x="606" y="66" class="fm">hablaría · would, if…</text>
+    <circle cx="566" cy="52" r="8" style="fill:none;stroke:var(--tc)" stroke-width="2.5" stroke-dasharray="3 3"/>
+    <text x="582" y="48" class="nm" style="fill:var(--tc)">condicional</text>
+    <text x="582" y="66" class="fm">hablaría · would, if…</text>
   </g>
 </svg>`;
 }

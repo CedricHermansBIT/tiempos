@@ -257,4 +257,30 @@ td.sayable:hover .f{text-decoration:underline;text-decoration-color:var(--tc);te
   .tabs{justify-content:space-between}
   .tabs a{padding:7px 10px}
 }
+/* ---------- background: drifting tense-colour clouds, dot grid, floating verb endings ---------- */
+:root{--blob-a:24%;--bgw-op:.085;--dot:color-mix(in srgb,var(--ink) 10%,transparent)}
+@media (prefers-color-scheme: dark){:root{--blob-a:20%;--bgw-op:.11}}
+@media (max-width:640px){:root{--bgw-op:.065}}
+@media (max-width:640px) and (prefers-color-scheme: dark){:root{--bgw-op:.085}}
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.bg::before{content:"";position:absolute;inset:0;background-image:radial-gradient(var(--dot) 1px,transparent 1.5px);background-size:26px 26px;
+  -webkit-mask-image:linear-gradient(to bottom,#000 0%,rgb(0 0 0/.35) 100%);mask-image:linear-gradient(to bottom,#000 0%,rgb(0 0 0/.35) 100%)}
+.blob{position:absolute;width:62vmax;height:62vmax;border-radius:50%;will-change:transform;
+  background:radial-gradient(circle at center,color-mix(in srgb,var(--tc) var(--blob-a),transparent) 0%,transparent 66%);
+  animation:drift 46s ease-in-out infinite alternate}
+.b1{--tc:var(--t-pres);top:-28vmax;left:-20vmax}
+.b2{--tc:var(--t-indef);top:-12vmax;right:-30vmax;animation-duration:58s;animation-delay:-20s}
+.b3{--tc:var(--t-subj);bottom:-34vmax;left:8vmax;animation-duration:52s;animation-delay:-8s}
+.b4{--tc:var(--t-fut);bottom:-26vmax;right:-22vmax;animation-duration:64s;animation-delay:-33s}
+.b5{--tc:var(--t-imperf);top:30vh;left:-38vmax;width:48vmax;height:48vmax;animation-duration:70s;animation-delay:-45s}
+@keyframes drift{
+  0%{transform:translate(0,0) scale(1)}
+  50%{transform:translate(7vmax,5vmax) scale(1.12)}
+  100%{transform:translate(-4vmax,9vmax) scale(.94)}
+}
+.bg-words span{position:absolute;font-family:var(--f-display);font-weight:800;line-height:1;white-space:nowrap;
+  color:var(--tc);opacity:var(--bgw-op);transform:translate(-50%,-50%) rotate(var(--r));
+  animation:bob var(--d) ease-in-out infinite alternate;animation-delay:var(--dl)}
+@keyframes bob{to{transform:translate(-50%,-50%) rotate(var(--r)) translateY(-16px)}}
+
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
