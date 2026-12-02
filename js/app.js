@@ -78,35 +78,51 @@ function dataFor(id){
 }
 
 /* ---------- sound effects (synthesised, no files) ---------- */
-let actx=null;
-function note(freq,at,dur,type,vol,slideTo,vibrato){
-  const o=actx.createOscillator(), g=actx.createGain(), f=actx.createBiquadFilter();
+let actx=null, out=null;
+function audio(){
+  if(actx) return;
+  actx=new (window.AudioContext||window.webkitAudioContext)();
+  // master: gentle compressor, plus a short, soft room reverb mixed in
+  const comp=actx.createDynamicsCompressor(); comp.connect(actx.destination);
+  out=actx.createGain(); out.gain.value=.9; out.connect(comp);
+  const len=Math.floor(actx.sampleRate*1.1), ir=actx.createBuffer(2,len,actx.sampleRate);
+  for(let c=0;c<2;c++){ const d=ir.getChannelData(c); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3); }
+  const verb=actx.createConvolver(); verb.buffer=ir;
+  const wet=actx.createGain(); wet.gain.value=.22;
+  out.connect(verb).connect(wet).connect(comp);
+}
+function partial(freq,at,decay,vol,type='sine',drop=0){
+  const o=actx.createOscillator(), g=actx.createGain();
   o.type=type; o.frequency.setValueAtTime(freq,at);
-  if(slideTo) o.frequency.linearRampToValueAtTime(slideTo,at+dur);
-  if(vibrato){ const l=actx.createOscillator(), lg=actx.createGain(); l.frequency.value=6; lg.gain.value=vibrato; l.connect(lg).connect(o.frequency); l.start(at); l.stop(at+dur+.05); }
-  f.type='lowpass'; f.frequency.value=type==='sawtooth'?1100:6000;
+  if(drop) o.frequency.exponentialRampToValueAtTime(freq*drop,at+decay);
   g.gain.setValueAtTime(0.0001,at);
-  g.gain.exponentialRampToValueAtTime(vol,at+0.02);
-  g.gain.setValueAtTime(vol,at+dur*0.6);
-  g.gain.exponentialRampToValueAtTime(0.0001,at+dur);
-  o.connect(f).connect(g).connect(actx.destination);
-  o.start(at); o.stop(at+dur+0.05);
+  g.gain.exponentialRampToValueAtTime(vol,at+0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001,at+decay);
+  o.connect(g).connect(out);
+  o.start(at); o.stop(at+decay+0.05);
+}
+function bell(freq,at,vol){            // soft glassy chime: fundamental + quickly fading overtones
+  partial(freq,at,.9,vol);
+  partial(freq*2,at,.35,vol*.28);
+  partial(freq*3.01,at,.16,vol*.1);
+}
+function bonk(freq,at,vol){            // muted, rounded low tone that sags a little in pitch
+  partial(freq,at,.32,vol,'sine',.86);
+  partial(freq*2,at,.12,vol*.25,'triangle',.86);
 }
 function playSound(kind){
   if(!S.sound) return;
   try{
-    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    audio();
     if(actx.state==='suspended') actx.resume();
     const t=actx.currentTime+0.02;
-    if(kind==='ok'){            // bright rising arpeggio with a little sparkle on top
-      [[784,0],[988,.07],[1175,.14],[1568,.21]].forEach(([f,d])=>note(f,t+d,.45,'triangle',.18));
-      note(3136,t+.28,.35,'sine',.05);
-      if(session.streak>0 && session.streak%5===0) [[1568,.42],[2093,.5]].forEach(([f,d])=>note(f,t+d,.5,'triangle',.14));
-    } else if(kind==='almost'){ // gentle "hmm": two soft notes, not quite resolved
-      note(659,t,.22,'triangle',.14); note(622,t+.16,.35,'triangle',.12);
-    } else {                    // sad trombone: wah, wah, wah, waaah
-      note(311,t,.3,'sawtooth',.11,300); note(294,t+.32,.3,'sawtooth',.11,283); note(277,t+.64,.3,'sawtooth',.11,267);
-      note(262,t+.96,.9,'sawtooth',.11,250,7);
+    if(kind==='ok'){                   // rising fifth: A5 → E6
+      bell(880,t,.2); bell(1318.5,t+.085,.2);
+      if(session.streak>0 && session.streak%5===0) bell(1760,t+.17,.16);   // extra note every 5 in a row
+    } else if(kind==='almost'){        // one soft note: close, but not there
+      bell(659.3,t,.14);
+    } else {                           // gentle falling two-note "bonk"
+      bonk(329.6,t,.28); bonk(246.9,t+.14,.28);
     }
   }catch(e){}
 }
