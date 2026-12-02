@@ -433,7 +433,7 @@ function verbsFor(set){
   if(set.startsWith('only:')) return [verbBy(set.slice(5))].filter(Boolean);
   return C.verbs.filter(v=>C.inSet(v,set));
 }
-function pick(){
+function pick(exclude){          // exclude: optional Set of "inf|tense|person" keys to avoid (used by the test)
   const verbs=verbsFor(D.settings.set), ts=D.settings.tenses;
   const items=[]; let total=0;
   for(const v of verbs) for(const t of ts){
@@ -442,6 +442,7 @@ function pick(){
       if(!formOf(v,t,p)) continue;
       let w=D.weak[`${v.inf}|${t}|${p}`]||1;
       if(Q && Q.v===v && Q.t===t) w*=0.08;
+      if(exclude && exclude.has(`${v.inf}|${t}|${p}`)) continue;
       items.push([v,t,p,w]); total+=w;
     }
   }
@@ -456,8 +457,14 @@ function finishQ(q){
   q.accept=[...new Set([q.t,...q.alt].flatMap(tt=>C.accepts(q.v,tt,q.p,q.pron)))];
   return q;
 }
-function newConjQ(mode){
-  let it=pick();
+function poolSize(){              // how many different verb/tense/person questions the current selection allows
+  let n=0; for(const v of verbsFor(D.settings.set)) for(const t of D.settings.tenses){ if(C.skip(v,t)) continue; for(const p of C.personsFor(t,D.settings)) if(formOf(v,t,p)) n++; }
+  return n;
+}
+function testLength(){ return Math.max(1,Math.min(TEST_N,poolSize())); }
+function newConjQ(mode,exclude){
+  let it=pick(exclude);
+  if(!it && exclude) return null;                       // test: every different question has been used
   if(!it){ D.settings.set='top'; it=pick(); }
   if(!it){ D.settings.tenses=[...C.defaults.tenses]; it=pick(); }
   if(!it) return null;
@@ -468,13 +475,25 @@ function bankEntries(){
   const ts=D.settings.tenses;
   return (C.bank||[]).map((b,i)=>({b,i})).filter(({b})=>{ const v=verbBy(b[1]); return ts.includes(b[0]) && v && formOf(v,b[0],b[2]); });
 }
-function newCtxQ(mode){
-  let list=bankEntries(); if(!list.length) return null;
+/* strictUsed (test only): a Set of bank indices already used in this test. Then only unused sentences with
+   verbs from the chosen set are allowed, and null means "none left" so the test asks a conjugation question instead. */
+function newCtxQ(mode,strictUsed){
+  const all=bankEntries(); if(!all.length) return null;
   const set=D.settings.set;
-  const inSet=list.filter(({b})=>{ const v=verbBy(b[1]); return set.startsWith('only:') ? v.inf===set.slice(5) : C.inSet(v,set); });
-  if(inSet.length) list=inSet;
-  const fresh=list.filter(({i})=>!ctxRecent.includes(i)); if(fresh.length) list=fresh;
+  const inSetOf=({b})=>{ const v=verbBy(b[1]); return set.startsWith('only:') ? v.inf===set.slice(5) : C.inSet(v,set); };
+  const inSet=all.filter(inSetOf);
+  let list;
+  if(strictUsed){
+    list=inSet.filter(({i})=>!strictUsed.has(i));
+    if(!list.length) return null;
+  } else {
+    const recent=ctxRecent.slice(-Math.min(10,all.length-1));       // never more than "all but one", so something is always fresh
+    const fresh=e=>!recent.includes(e.i);
+    // prefer: chosen verbs not seen recently → other verbs not seen recently → chosen verbs → anything
+    list=[inSet.filter(fresh), all.filter(fresh), all].find(l=>l.length);
+  }
   const {b,i}=rand(list);
+  if(strictUsed) strictUsed.add(i);
   ctxRecent.push(i); if(ctxRecent.length>10) ctxRecent.shift();
   const [t,inf,p,s,tr,why,alt]=b;
   return finishQ({v:verbBy(inf),t,p,pron:C.pron(t,p),mode,ctx:{s,tr,why},alt:alt||[]});
@@ -743,11 +762,16 @@ function checkStory(){
 /* ---------- TEST ---------- */
 const TEST_N=20;
 function startTest(){
-  const items=[], hasBank=bankEntries().length>0;
-  for(let i=0;i<TEST_N;i++){
-    let q=(i%2===1&&hasBank)?newCtxQ('context'):null;
-    if(!q) q=newConjQ('type');
+  if(!poolSize()) newConjQ('type');   // nothing fits the selection: let the usual fallback pick a valid one first
+  const items=[], usedBank=new Set(), usedKeys=new Set();
+  const n=testLength();
+  for(let i=0;i<n;i++){
+    let q=(i%2===1)?newCtxQ('context',usedBank):null;
+    if(q && usedKeys.has(`${q.v.inf}|${q.t}|${q.p}`)) q=null;      // a sentence asking a form already asked
+    if(!q) q=newConjQ('type',usedKeys);
+    if(!q && !items.length) q=newConjQ('type');                  // nothing fits the selection: fall back like other modes
     if(!q) break;
+    usedKeys.add(`${q.v.inf}|${q.t}|${q.p}`);
     Q=q; items.push(q);
   }
   Q=null;
@@ -764,7 +788,7 @@ function testPrompt(q,html=true){
 function testHTML(){
   if(TS.phase==='intro') return `<p class="label">${U.modes.test[0]}</p>
     <h2>${U.testTitle}</h2>
-    <p style="max-width:60ch">${U.testIntro(TEST_N)}</p>
+    <p style="max-width:60ch">${U.testIntro(testLength())}</p>
     <div class="tchips">${D.settings.tenses.map(t=>`<span class="tb" style="${tc(t)}">${T(t).name}</span>`).join('')}</div>
     <div><button class="btn" id="startTest">${U.start}</button></div>`;
   if(TS.phase==='run'){
